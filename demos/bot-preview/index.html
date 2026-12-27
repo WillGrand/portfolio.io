@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Демо Telegram-бота — Интерактивный симулятор записи клиентов</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0c1118;
+      --surface: #131b26;
+      --surface-2: #192434;
+      --tg-bg: #0e1621;
+      --tg-header: #17212b;
+      --tg-bot: #182533;
+      --tg-user: #2b5278;
+      --tg-btn: rgba(56, 152, 236, 0.16);
+      --tg-btn-hover: rgba(56, 152, 236, 0.3);
+      --accent: #34d399;
+      --blue: #52a9f5;
+      --text: #eef3f9;
+      --muted: #8fa0b5;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Manrope", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1140px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .demo-bar {
+      background: #090d13;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 0;
+      font-size: 13px;
+      color: #c5d1e0;
+    }
+
+    .demo-bar-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .demo-bar a {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .hero-mini {
+      padding: 34px 0 24px;
+    }
+
+    .hero-mini h1 {
+      font-size: clamp(24px, 3.6vw, 36px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 8px;
+    }
+
+    .hero-mini p {
+      color: var(--muted);
+      max-width: 720px;
+      font-size: 15px;
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 24px;
+      padding-bottom: 52px;
+      align-items: start;
+    }
+
+    /* Telegram Phone/Window */
+    .tg-shell {
+      background: var(--tg-bg);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 22px;
+      overflow: hidden;
+      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      height: 620px;
+    }
+
+    .tg-top {
+      background: var(--tg-header);
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .tg-profile {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .tg-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #34d399, #2563eb);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+      color: #fff;
+    }
+
+    .tg-name {
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1.2;
+    }
+
+    .tg-status {
+      font-size: 12px;
+      color: var(--blue);
+    }
+
+    .restart-btn {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #dbe6f5;
+      border-radius: 10px;
+      padding: 7px 11px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .restart-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
+    .tg-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .msg-wrap {
+      display: flex;
+      flex-direction: column;
+      max-width: 86%;
+      animation: fadeUp 0.18s ease;
+    }
+
+    .msg-wrap.bot {
+      align-self: flex-start;
+    }
+
+    .msg-wrap.user {
+      align-self: flex-end;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .bubble {
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 14px;
+      white-space: pre-line;
+      word-break: break-word;
+    }
+
+    .bot .bubble {
+      background: var(--tg-bot);
+      border-bottom-left-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .user .bubble {
+      background: var(--tg-user);
+      border-bottom-right-radius: 4px;
+      color: #fff;
+    }
+
+    .msg-time {
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.45);
+      margin-top: 4px;
+      text-align: right;
+    }
+
+    .inline-kb {
+      display: grid;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .kb-row {
+      display: flex;
+      gap: 6px;
+    }
+
+    .kb-btn {
+      flex: 1;
+      background: var(--tg-btn);
+      border: 1px solid rgba(82, 169, 245, 0.25);
+      color: #d6ecff;
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
+      text-align: center;
+    }
+
+    .kb-btn:hover {
+      background: var(--tg-btn-hover);
+    }
+
+    .kb-btn:disabled {
+      opacity: 0.48;
+      cursor: default;
+    }
+
+    .quick-fill {
+      display: none;
+      padding: 8px 14px;
+      background: rgba(52, 211, 153, 0.09);
+      border-top: 1px solid rgba(52, 211, 153, 0.2);
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      color: #a7f3d0;
+    }
+
+    .quick-fill.show {
+      display: flex;
+    }
+
+    .quick-fill button {
+      background: var(--accent);
+      color: #052218;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .tg-input-bar {
+      background: var(--tg-header);
+      padding: 12px 14px;
+      display: flex;
+      gap: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .tg-input-bar input {
+      flex: 1;
+      background: var(--tg-bg);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #fff;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .tg-input-bar input:focus {
+      border-color: var(--blue);
+    }
+
+    .send-btn {
+      background: var(--blue);
+      color: #07192b;
+      border: none;
+      border-radius: 12px;
+      padding: 0 18px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* Right side: Admin Live Feed + Details */
+    .side-stack {
+      display: grid;
+      gap: 18px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .panel-title {
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .live-pill {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 11px;
+      color: #86efac;
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+
+    .admin-feed {
+      display: grid;
+      gap: 12px;
+      min-height: 150px;
+    }
+
+    .admin-empty {
+      border: 1px dashed rgba(255, 255, 255, 0.16);
+      border-radius: 14px;
+      padding: 24px 18px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .lead-card {
+      background: var(--surface-2);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: 14px;
+      padding: 15px;
+      animation: fadeUp 0.25s ease;
+    }
+
+    .lead-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      margin-bottom: 8px;
+      color: #86efac;
+      font-weight: 700;
+    }
+
+    .lead-body {
+      font-size: 13px;
+      white-space: pre-line;
+      color: #e4ecf7;
+    }
+
+    .spec-list {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      font-size: 14px;
+      color: var(--muted);
+      margin: 12px 0 18px;
+    }
+
+    .spec-list li::before {
+      content: "✓";
+      color: var(--accent);
+      font-weight: 800;
+      margin-right: 9px;
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      width: 100%;
+      justify-content: center;
+      align-items: center;
+      padding: 13px 18px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #052218;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .cta-btn:hover {
+      background: #4de0aa;
+    }
+
+    @media (max-width: 920px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .tg-shell {
+        height: 560px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="demo-bar">
+    <div class="container demo-bar-inner">
+      <span>Интерактивное демо Telegram-бота • <a href="../../index.html">← Вернуться в портфолио</a></span>
+      <a data-cfg-tg data-cfg-tg-text="Здравствуйте! Посмотрел демо Telegram-бота, хочу такого же под свой бизнес." target="_blank" rel="noopener">
+        Заказать такого бота →
+      </a>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="hero-mini">
+      <h1>Telegram-бот для приёма заявок и записи клиентов 24/7</h1>
+      <p>
+        Покликайте кнопки в окне Telegram слева: посмотрите прайс, пройдите запись на услугу и увидите, как справа в реальном времени приходит готовая карточка клиента администратору.
+      </p>
+    </div>
+
+    <div class="workspace">
+      <!-- Simulated Telegram Client -->
+      <div class="tg-shell">
+        <div class="tg-top">
+          <div class="tg-profile">
+            <div class="tg-avatar">FB</div>
+            <div>
+              <div class="tg-name">Студия «Формат» • Бот</div>
+              <div class="tg-status">бот • отвечает мгновенно</div>
+            </div>
+          </div>
+          <button type="button" class="restart-btn" id="restartBtn">🔄 /start</button>
+        </div>
+
+        <div class="tg-messages" id="chatFeed"></div>
+
+        <div class="quick-fill" id="quickFillBar">
+          <span>Введите имя и телефон ниже или заполните в 1 клик:</span>
+          <button type="button" id="quickFillBtn">⚡ Тестовые данные</button>
+        </div>
+
+        <form class="tg-input-bar" id="chatForm">
+          <input type="text" id="chatInput" placeholder="Нажмите кнопку выше или напишите сообщение..." autocomplete="off" />
+          <button type="submit" class="send-btn">→</button>
+        </form>
+      </div>
+
+      <!-- Admin Feed & Description -->
+      <div class="side-stack">
+        <div class="panel">
+          <div class="panel-head">
+            <div class="panel-title">Чат владельца (уведомления)</div>
+            <span class="live-pill">LIVE • ADMIN</span>
+          </div>
+          <div class="admin-feed" id="adminFeed">
+            <div class="admin-empty" id="adminEmpty">
+              Пока заявок нет.<br />
+              Нажмите <strong>«📅 Записаться»</strong> в боте слева и завершите запись — заявка мгновенно прилетит сюда!
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-title">Как работает реальный бот на Python</div>
+          <ul class="spec-list">
+            <li>Написан на современном <strong>Python + aiogram 3</strong></li>
+            <li>Меню, прайс, фото, геолокация и ответы на частые вопросы</li>
+            <li>Пошаговая запись без потери контактов клиента</li>
+            <li>Мгновенная пересылка заявок владельцу или в рабочий чат</li>
+            <li>Можно доработать под любую нишу: гостевой дом, экскурсии, салон, ремонт, магазин</li>
+          </ul>
+          <a class="cta-btn" data-cfg-tg data-cfg-tg-text="Здравствуйте! Нужен Telegram-бот для записи/заявок под мой бизнес." target="_blank" rel="noopener">
+            Обсудить разработку бота в Telegram
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="../../config.js"></script>
+  <script>
+    const feed = document.getElementById("chatFeed");
+    const adminFeed = document.getElementById("adminFeed");
+    const quickFillBar = document.getElementById("quickFillBar");
+    const chatInput = document.getElementById("chatInput");
+
+    const SERVICES = [
+      { id: "base", label: "Базовый пакет — 2 000 ₽", price: "2 000 ₽" },
+      { id: "pro", label: "Полный комплекс — 4 500 ₽", price: "4 500 ₽" },
+      { id: "vip", label: "VIP под ключ — 7 500 ₽", price: "7 500 ₽" },
+      { id: "consult", label: "Консультация — Бесплатно", price: "Бесплатно" }
+    ];
+
+    let step = "menu";
+    let booking = { service: "", date: "", time: "", contact: "" };
+    let orderCounter = 101;
+
+    function nowTime() {
+      const d = new Date();
+      return d.toTimeString().slice(0, 5);
+    }
+
+    function addMsg(sender, text, buttons) {
+      const wrap = document.createElement("div");
+      wrap.className = "msg-wrap " + sender;
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+      bubble.textContent = text;
+
+      const time = document.createElement("div");
+      time.className = "msg-time";
+      time.textContent = nowTime();
+      bubble.appendChild(time);
+      wrap.appendChild(bubble);
+
+      if (buttons && buttons.length) {
+        const kb = document.createElement("div");
+        kb.className = "inline-kb";
+        buttons.forEach((row) => {
+          const rowEl = document.createElement("div");
+          rowEl.className = "kb-row";
+          row.forEach((b) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "kb-btn";
+            btn.textContent = b.text;
+            btn.addEventListener("click", () => {
+              kb.querySelectorAll("button").forEach((x) => (x.disabled = true));
+              handleAction(b.action, b.payload, b.text);
+            });
+            rowEl.appendChild(btn);
+          });
+          kb.appendChild(rowEl);
+        });
+        wrap.appendChild(kb);
+      }
+
+      feed.appendChild(wrap);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    function pushAdminLead(title, bodyText) {
+      const empty = document.getElementById("adminEmpty");
+      if (empty) empty.remove();
+
+      const card = document.createElement("div");
+      card.className = "lead-card";
+
+      const top = document.createElement("div");
+      top.className = "lead-top";
+      top.innerHTML = "<span>🔔 " + title + "</span><span>" + nowTime() + "</span>";
+
+      const body = document.createElement("div");
+      body.className = "lead-body";
+      body.textContent = bodyText;
+
+      card.appendChild(top);
+      card.appendChild(body);
+      adminFeed.prepend(card);
+    }
+
+    function showMainMenu() {
+      step = "menu";
+      quickFillBar.classList.remove("show");
+      addMsg(
+        "bot",
+        "👋 Добро пожаловать в бота студии «Формат»!\n\nЯ помогу посмотреть цены, выбрать свободное время и записаться за 30 секунд. Выберите нужный раздел:",
+        [
+          [{ text: "📋 Услуги и цены", action: "prices" }, { text: "📅 Записаться", action: "book_start" }],
+          [{ text: "📍 Адрес и график", action: "contacts" }, { text: "💬 Задать вопрос", action: "ask" }]
+        ]
+      );
+    }
+
+    function handleAction(action, payload, label) {
+      addMsg("user", label);
+
+      if (action === "menu") {
+        showMainMenu();
+      } else if (action === "prices") {
+        addMsg(
+          "bot",
+          "📋 Актуальный прайс-лист:\n\n• Базовый пакет — 2 000 ₽\n• Полный комплекс — 4 500 ₽\n• VIP под ключ — 7 500 ₽\n• Консультация — Бесплатно\n\nГотовы выбрать удобное время?",
+          [
+            [{ text: "📅 Записаться сейчас", action: "book_start" }],
+            [{ text: "⬅️ В главное меню", action: "menu" }]
+          ]
+        );
+      } else if (action === "contacts") {
+        addMsg(
+          "bot",
+          "📍 Наш адрес: ул. Центральная, д. 14, офис 205\n🕒 Работаем ежедневно с 10:00 до 21:00\n🚗 Бесплатная парковка у входа\n📞 Телефон: +7 (900) 123-45-67",
+          [
+            [{ text: "📅 Записаться", action: "book_start" }],
+            [{ text: "⬅️ В главное меню", action: "menu" }]
+          ]
+        );
+      } else if (action === "ask") {
+        step = "waiting_question";
+        quickFillBar.classList.remove("show");
+        addMsg("bot", "💬 Напишите ваш вопрос прямо в чат — я сразу передам его менеджеру, и вам ответят в течение 10 минут.");
+        chatInput.focus();
+      } else if (action === "book_start") {
+        step = "booking_service";
+        booking = { service: "", date: "", time: "", contact: "" };
+        addMsg(
+          "bot",
+          "Шаг 1 из 4. Выберите интересующую услугу:",
+          SERVICES.map((s) => [{ text: s.label, action: "pick_service", payload: s.label }])
+        );
+      } else if (action === "pick_service") {
+        booking.service = payload;
+        step = "booking_date";
+        addMsg(
+          "bot",
+          "Отлично! Шаг 2 из 4. На какой день вам удобно?",
+          [
+            [{ text: "Завтра", action: "pick_date", payload: "Завтра" }, { text: "Послезавтра", action: "pick_date", payload: "Послезавтра" }],
+            [{ text: "В ближайшие выходные", action: "pick_date", payload: "Ближайшие выходные" }]
+          ]
+        );
+      } else if (action === "pick_date") {
+        booking.date = payload;
+        step = "booking_time";
+        addMsg(
+          "bot",
+          "Шаг 3 из 4. Выберите удобное время (" + booking.date + "):",
+          [
+            [{ text: "11:00", action: "pick_time", payload: "11:00" }, { text: "14:00", action: "pick_time", payload: "14:00" }, { text: "17:30", action: "pick_time", payload: "17:30" }]
+          ]
+        );
+      } else if (action === "pick_time") {
+        booking.time = payload;
+        step = "booking_contact";
+        quickFillBar.classList.add("show");
+        addMsg(
+          "bot",
+          "Шаг 4 из 4. Напишите ваше имя и номер телефона (или нажмите кнопку быстрого заполнения ниже):"
+        );
+        chatInput.focus();
+      }
+    }
+
+    function submitText(text) {
+      const clean = text.trim();
+      if (!clean) return;
+      addMsg("user", clean);
+      chatInput.value = "";
+
+      if (step === "booking_contact") {
+        booking.contact = clean;
+        quickFillBar.classList.remove("show");
+        const num = orderCounter++;
+
+        addMsg(
+          "bot",
+          "✅ Заявка #" + num + " принята!\n\n" +
+            "• Услуга: " + booking.service + "\n" +
+            "• Время: " + booking.date + ", " + booking.time + "\n" +
+            "• Контакт: " + booking.contact + "\n\n" +
+            "Администратор уже получил уведомление (посмотрите блок справа →).",
+          [[{ text: "⬅️ Вернуться в меню", action: "menu" }]]
+        );
+
+        pushAdminLead(
+          "Новая заявка #" + num,
+          "Услуга: " + booking.service + "\n" +
+          "Дата и время: " + booking.date + " в " + booking.time + "\n" +
+          "Клиент: " + booking.contact + "\n" +
+          "Источник: Telegram-бот"
+        );
+        step = "menu";
+      } else if (step === "waiting_question") {
+        addMsg(
+          "bot",
+          "✅ Вопрос отправлен менеджеру! Посмотрите уведомление справа →",
+          [[{ text: "⬅️ В главное меню", action: "menu" }]]
+        );
+        pushAdminLead("Новый вопрос от клиента", "Сообщение: " + clean);
+        step = "menu";
+      } else {
+        addMsg(
+          "bot",
+          "Чтобы выбрать услугу или записаться, воспользуйтесь кнопками меню 👇",
+          [
+            [{ text: "📋 Услуги и цены", action: "prices" }, { text: "📅 Записаться", action: "book_start" }]
+          ]
+        );
+      }
+    }
+
+    document.getElementById("chatForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      submitText(chatInput.value);
+    });
+
+    document.getElementById("quickFillBtn").addEventListener("click", () => {
+      submitText("Дмитрий, +7 (999) 456-78-90");
+    });
+
+    document.getElementById("restartBtn").addEventListener("click", () => {
+      feed.innerHTML = "";
+      showMainMenu();
+    });
+
+    showMainMenu();
+  </script>
+</body>
+</html>
