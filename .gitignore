@@ -1,0 +1,12 @@
+# Личные материалы (не публикуются на сайте портфолио)
+telegram-bot/
+templates/
+README.md
+
+# Системные и временные файлы
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+*.log
+.env
